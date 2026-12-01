@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LeadSpark — AI Sales &amp; Client Acquisition System</title>
+<meta name="description" content="LeadSpark is an AI sales workspace for discovering prospects, researching and scoring leads, personalizing outreach you approve, and organizing follow-ups.">
+<meta name="theme-color" content="#efece6">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Schibsted+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+<link rel="stylesheet" href="/css/brand.css">
+<style>
+/* ───────── Base ───────── */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{background:var(--paper);-webkit-text-size-adjust:100%}
+body{color:var(--ink);font-family:var(--sans);line-height:1.45;overflow-x:hidden;-webkit-font-smoothing:antialiased}
+ul,ol{list-style:none}
+.dim{color:var(--ink-2)}
+.sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* ───────── Fixed layers ───────── */
+.grid,.stage,.leads{position:fixed;inset:0;pointer-events:none}
+.grid{z-index:0}
+.grid i{position:absolute;background:var(--line)}
+.grid .v{top:0;bottom:0;width:1px}
+.grid .v1{left:var(--pad)}
+.grid .v2{left:var(--g2)}
+.grid .v3{left:var(--g3)}
+.grid .v4{right:var(--pad)}
+.grid .h{left:0;right:0;height:1px;bottom:var(--rule)}
+.grid .x{width:9px;height:9px;background:
+  linear-gradient(var(--line-2),var(--line-2)) center/100% 1px no-repeat,
+  linear-gradient(var(--line-2),var(--line-2)) center/1px 100% no-repeat;bottom:calc(var(--rule) - 4px)}
+.grid .x1{left:calc(var(--pad) - 4px)}
+.grid .x2{left:calc(var(--g2) - 4px)}
+.grid .x3{left:calc(var(--g3) - 4px)}
+.grid .x4{right:calc(var(--pad) - 4px)}
+
+.stage{z-index:1}
+.stage canvas{display:block;width:100%;height:100%;opacity:0;transition:opacity 1.2s var(--ease)}
+.webgl-ok .stage canvas{opacity:1}
+
+/* Static robot, shown only when WebGL or Three.js is unavailable */
+.fallback{display:none;position:absolute;left:50%;top:50%;width:auto;height:76vh;transform:translate(-50%,-50%);transition:left .9s var(--ease),top .9s var(--ease),height .9s var(--ease)}
+.no-webgl .fallback{display:block}
+.no-webgl .stage canvas{display:none}
+.fallback .f-quote{opacity:0;transition:opacity .6s}
+.fallback .f-eyes{transition:opacity .6s}
+.at-1 .fallback{height:92vh;top:60%}
+.at-2 .fallback{height:80vh;top:96%;left:25%}
+.at-2 .fallback .f-quote{opacity:1}
+.at-2 .fallback .f-eyes{opacity:0}
+
+.leads{z-index:2;width:100%;height:100%;opacity:0}
+.leads path{fill:none;stroke:rgba(20,20,20,.28);stroke-width:1;stroke-dasharray:2 4;transition:stroke .4s}
+.leads circle{fill:var(--paper);stroke:rgba(20,20,20,.45);stroke-width:1;transition:fill .4s,stroke .4s}
+.leads g.on path{stroke:#ff5a5f;animation:march 1.2s linear infinite}
+.leads g.on circle{fill:#ff5a5f;stroke:#ff5a5f}
+@keyframes march{to{stroke-dashoffset:-12}}
+
+/* ───────── Brand ───────── */
+.brand{position:fixed;z-index:6;top:clamp(18px,3.4vh,34px);left:calc(var(--pad) + 14px);display:flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none}
+.brand:focus-visible{outline:1px solid var(--ink);outline-offset:6px}
+
+/* ───────── Sections & reveal ───────── */
+main{position:relative;z-index:3}
+.screen{position:relative;height:100vh;min-height:600px;overflow:hidden}
+.reveal{opacity:0;transform:translateY(26px);transition:opacity 1s var(--ease),transform 1s var(--ease);transition-delay:var(--d,0s)}
+.reveal.in{opacity:1;transform:none}
+
+/* Outlined headline boxes */
+.headline{font-weight:400;font-size:clamp(42px,5.25vw,92px);line-height:1;letter-spacing:-.04em;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.box{position:relative;display:inline-block;padding:.07em .2em .13em;white-space:nowrap}
+.box::before{content:"";position:absolute;inset:0;padding:1px;background:var(--bd,var(--grad));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}
+.box.g1{--bd:linear-gradient(100deg,#ff8a3d,#ff5a5f 45%,#ff3d8b)}
+.box.g2{--bd:linear-gradient(100deg,#ffb347,#ff8a3d 45%,#ff5a5f 78%,#ff3d8b)}
+.box.quiet{--bd:var(--line-2)}
+.box.accent{--bd:var(--grad)}
+.box.accent::after{content:"";position:absolute;width:7px;height:7px;right:-4px;top:-4px;background:var(--grad)}
+.kicker{display:flex;align-items:center;gap:9px;margin-bottom:16px}
+.kicker::before{content:"";width:6px;height:6px;background:var(--grad)}
+
+.hero-title{position:absolute;left:calc(var(--pad) + 14px);bottom:calc(var(--rule) + clamp(20px,3.6vh,42px))}
+
+/* ───────── 01 Intro ───────── */
+.prompt-wrap{position:absolute;left:calc(var(--pad) + 14px);top:clamp(112px,21vh,230px);width:calc(31vw - var(--pad) - 62px);min-width:226px;max-width:390px}
+.brackets{position:relative}
+.brackets>.c{position:absolute;width:9px;height:9px;border:0 solid rgba(20,20,20,.55)}
+.brackets>.tl{top:-6px;left:-6px;border-top-width:1px;border-left-width:1px}
+.brackets>.tr{top:-6px;right:-6px;border-top-width:1px;border-right-width:1px}
+.brackets>.bl{bottom:-6px;left:-6px;border-bottom-width:1px;border-left-width:1px}
+.brackets>.br{bottom:-6px;right:-6px;border-bottom-width:1px;border-right-width:1px}
+.prompt{border:1px solid var(--line-2);background:var(--surface)}
+.prompt header,.prompt footer{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px}
+.prompt header{border-bottom:1px solid var(--line)}
+.prompt footer{border-top:1px solid var(--line)}
+.live{display:flex;align-items:center;gap:7px}
+.live::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--grad);animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.3}}
+.prompt p{height:92px;padding:13px 12px;font-size:14.5px;line-height:1.5}
+.caret{display:inline-block;width:1.5px;height:1.05em;margin-left:2px;vertical-align:-.17em;background:var(--ink);animation:caret 1s steps(1) infinite}
+@keyframes caret{50%{opacity:0}}
+.send{width:20px;height:20px;border:1px solid var(--line-2);display:grid;place-items:center;font:12px var(--mono)}
+.connector{position:absolute;top:50%;left:calc(100% + 6px);width:calc(31vw - 100% - var(--pad) - 20px);height:1px;background:var(--line-2)}
+.connector::after{content:"";position:absolute;right:-3px;top:-2.5px;width:6px;height:6px;background:var(--paper);border:1px solid rgba(20,20,20,.5)}
+
+.features{position:absolute;left:calc(var(--g3) + 14px);right:calc(var(--pad) + 14px);top:clamp(112px,21vh,230px)}
+.features li{height:21px;display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.features li:first-child{border-top:1px solid var(--line)}
+.features li::after{content:"";width:5px;height:5px;flex:none;border-radius:50%;background:var(--ink)}
+.features li:first-child::after{background:var(--grad)}
+.features li:last-child{opacity:.42}
+.features .note{margin-top:10px;opacity:.38}
+
+.hero-aside{position:absolute;left:calc(var(--g3) + 14px);right:calc(var(--pad) + 14px);bottom:calc(var(--rule) + clamp(24px,5vh,56px));max-width:300px}
+.support{font-size:14.5px;line-height:1.55}
+.hero-cta{display:flex;gap:10px;margin-top:20px}
+.cta{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:12px;height:46px;padding:0 18px;flex:1;white-space:nowrap;font-size:14.5px;font-weight:500;letter-spacing:-.005em;text-decoration:none;border:1px solid var(--ink);transition:transform .35s var(--ease),background-color .25s,border-color .25s}
+.cta-primary{background:var(--ink);color:var(--paper);flex:1.35}
+.cta-primary::after{content:"";position:absolute;left:-1px;right:-1px;bottom:-1px;height:3px;background:var(--grad-x);transition:height .35s var(--ease)}
+.cta-primary svg{transition:transform .35s var(--ease)}
+.cta-primary:hover svg,.cta-primary:focus-visible svg{transform:translateX(3px)}
+.cta-primary:hover::after{height:5px}
+.cta-line{color:var(--ink);border-color:var(--line-2);background:rgba(239,236,230,.7)}
+.cta-line:hover{border-color:var(--ink)}
+.cta:hover{transform:translateY(-1px)}
+.cta:active{transform:translateY(1px)}
+.cta:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.scroll{position:absolute;right:calc(var(--pad) + 14px);bottom:13px;display:flex;align-items:center;gap:12px;color:var(--ink);text-decoration:none}
+.scroll .arrow{position:relative;width:30px;height:30px;display:grid;place-items:center}
+.scroll .arrow .c{width:7px;height:7px}
+.scroll .arrow>.tl{top:0;left:0}.scroll .arrow>.tr{top:0;right:0}.scroll .arrow>.bl{bottom:0;left:0}.scroll .arrow>.br{bottom:0;right:0}
+.scroll svg{animation:nudge 2s ease-in-out infinite}
+@keyframes nudge{50%{transform:translateY(4px)}}
+.section-id{position:absolute;left:calc(var(--pad) + 14px);bottom:21px}
+
+/* ───────── 02 Product ───────── */
+.flowstrip{position:absolute;top:clamp(74px,10.5vh,104px);left:var(--pad);right:var(--pad);border-block:1px solid var(--line);overflow:hidden;background:rgba(239,236,230,.6)}
+.track{position:relative;display:grid;grid-template-columns:repeat(7,1fr);transition:transform .8s var(--ease)}
+.step{display:flex;align-items:center;gap:10px;height:44px;padding:0 12px;border-right:1px solid var(--line);white-space:nowrap}
+.step:last-of-type{border-right:0}
+.step>*{opacity:.38;transition:opacity .5s}
+.step .n{border:1px solid var(--line-2);padding:1px 4px}
+.step.done>*{opacity:.62}
+.step.on>*{opacity:1}
+.frame{position:absolute;top:5px;bottom:5px;left:0;width:calc(100% / 7);padding:0 4px;pointer-events:none;transition:transform .8s var(--ease)}
+.frame span{display:block;height:100%;border:1px solid var(--ink);position:relative}
+.frame span::after{content:"";position:absolute;left:-1px;bottom:-1px;height:2px;width:100%;background:var(--grad-x);transform-origin:left}
+.frame.run span::after{animation:fill 3.2s linear both}
+@keyframes fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.stage-note{display:none}
+
+.panel{position:absolute;width:clamp(216px,20.5vw,292px)}
+.card{position:relative;border:1px solid var(--line-2);background:var(--surface);transition:border-color .5s,transform .7s var(--ease)}
+.card::before{content:"";position:absolute;left:-1px;right:-1px;top:-1px;height:2px;background:var(--grad-x);transform:scaleX(0);transform-origin:left;transition:transform .7s var(--ease)}
+.panel.on .card{border-color:rgba(20,20,20,.55);transform:translateY(-4px)}
+.panel.on .card::before{transform:scaleX(1)}
+.card header{display:flex;justify-content:space-between;gap:8px;padding:7px 11px;border-bottom:1px solid var(--line)}
+.card .body{padding:9px 11px 11px}
+.p-intake{left:calc(var(--pad) + 14px);top:calc(clamp(74px,10.5vh,104px) + 68px)}
+.p-research{left:calc(var(--pad) + 14px);top:calc(clamp(74px,10.5vh,104px) + 150px)}
+.p-score{right:calc(var(--pad) + 14px);top:calc(clamp(74px,10.5vh,104px) + 68px)}
+.p-outreach{right:calc(var(--pad) + 14px);top:calc(clamp(74px,10.5vh,104px) + 206px)}
+.p-pipe{right:calc(var(--pad) + 14px);bottom:calc(var(--rule) + 24px);width:clamp(270px,27vw,390px)}
+
+.incoming{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px}
+.incoming .tag{border:1px solid var(--line-2);padding:1px 6px;font-size:9.5px}
+
+dl>div{display:grid;grid-template-columns:78px 1fr;gap:8px;padding:4px 0;border-bottom:1px solid var(--line);align-items:baseline}
+dt{font:9.5px/1.4 var(--mono);text-transform:uppercase;letter-spacing:.05em;color:var(--ink-2)}
+dd{font-size:12.5px}
+.insight{margin-top:9px;padding-left:9px;position:relative;font-size:12.5px}
+.insight::before{content:"";position:absolute;left:0;top:2px;bottom:2px;width:2px;background:var(--grad)}
+.insight small{display:block;margin-bottom:2px}
+
+.score{display:flex;align-items:baseline;gap:6px}
+.score strong{font:400 38px/1 var(--mono);letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.meter{display:grid;grid-template-columns:repeat(25,1fr);gap:2px;height:14px;margin:9px 0}
+.meter i{background:rgba(20,20,20,.12);transition:background .25s}
+.meter i.f{background:var(--ink)}
+.meter i.f:nth-last-child(-n+8){background:#ff5a5f}
+.intent{display:inline-flex;align-items:center;gap:7px}
+.intent::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--grad)}
+
+.subject{font-size:13px;line-height:1.4}
+.draft{margin:9px 0}
+.draft i{display:block;height:4px;margin-bottom:5px;background:rgba(20,20,20,.12);transform-origin:left}
+.draft i:nth-child(2){width:86%}.draft i:nth-child(3){width:58%;margin-bottom:0}
+.panel.on .draft i{animation:write 1.1s var(--ease) both}
+.panel.on .draft i:nth-child(2){animation-delay:.25s}.panel.on .draft i:nth-child(3){animation-delay:.5s}
+@keyframes write{from{transform:scaleX(0)}}
+.status{display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding-top:8px}
+
+.pipe{display:grid;grid-template-columns:repeat(4,1fr);position:relative;padding-top:15px}
+.pipe::before,.pipe .prog{content:"";position:absolute;top:3px;left:0;right:25%;height:1px;background:var(--line-2)}
+.pipe .prog{background:var(--grad-x);transform-origin:left;transform:scaleX(0);transition:transform .9s var(--ease)}
+.pipe li{position:relative;font-size:9.5px;opacity:.4;transition:opacity .4s}
+.pipe li::before{content:"";position:absolute;left:0;top:-15px;width:7px;height:7px;background:var(--paper);border:1px solid var(--ink)}
+.pipe li.on{opacity:1}
+.pipe li.on::before{background:var(--ink)}
+
+/* ───────── 03 System ───────── */
+.sys-head{position:absolute;left:calc(var(--pad) + 14px);top:clamp(82px,12vh,128px);width:calc(45vw - var(--pad) - 30px)}
+.sys-head .headline{font-size:clamp(42px,min(5.25vw,9.2vh),92px)}
+.sys-head p.lede{margin-top:16px;max-width:390px;font-size:14.5px;line-height:1.55;color:var(--ink-body)}
+.reply-tag{display:inline-flex;margin-top:14px;gap:9px;align-items:center;border:1px solid var(--line-2);background:var(--surface);padding:6px 10px}
+
+.caps{position:absolute;left:47%;right:calc(var(--pad) + 14px);top:clamp(20px,3.4vh,40px);bottom:calc(var(--rule) + 98px);display:flex;flex-direction:column;border-top:1px solid var(--line-2);background:linear-gradient(90deg,rgba(239,236,230,.82),rgba(239,236,230,.94) 18%)}
+.cap{position:relative;flex:1;min-height:0;display:grid;grid-template-columns:42px 1fr auto;column-gap:12px;align-items:center;border-bottom:1px solid var(--line);cursor:default;outline:0}
+.cap::before{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;background:var(--grad-x);transform:scaleX(0);transform-origin:left;transition:transform .8s var(--ease)}
+.cap::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(255,138,61,.085),rgba(255,61,139,.025) 55%,transparent);opacity:0;transition:opacity .5s}
+.cap.on::before{transform:scaleX(1)}
+.cap.on::after{opacity:1}
+.cap:focus-visible{outline:1px solid var(--ink);outline-offset:-1px}
+.cap>.num{padding-left:8px;color:var(--ink-2);transition:color .4s}
+.cap.on>.num{color:var(--ink)}
+.cap h3{font-size:clamp(14px,1.18vw,18px);font-weight:500;letter-spacing:-.012em;line-height:1.25}
+.cap p{font-size:clamp(11.5px,.86vw,13px);line-height:1.4;color:var(--ink-2);max-width:470px;transition:color .4s}
+.cap.on p{color:var(--ink-body)}
+/* asymmetric rhythm */
+.cap:nth-child(even){grid-template-columns:70px 1fr auto}
+.cap:nth-child(even)>.num{padding-left:36px}
+
+.viz{width:94px;height:30px;margin-right:8px;position:relative;display:flex;align-items:center;justify-content:flex-end;gap:4px;opacity:.38;transition:opacity .4s}
+.cap.on .viz{opacity:1}
+.viz i{display:block;flex:none}
+.v-scan{flex-direction:column;align-items:flex-end;justify-content:center}
+.v-scan i{height:3px;width:60px;background:rgba(20,20,20,.22)}
+.v-scan i:nth-child(2){width:44px}.v-scan i:nth-child(3){width:52px}
+.v-scan::after{content:"";position:absolute;right:0;width:64px;height:1px;top:4px;background:#ff5a5f;opacity:0}
+.cap.on .v-scan::after{opacity:1;animation:scan 1.6s ease-in-out infinite alternate}
+@keyframes scan{to{transform:translateY(21px)}}
+.v-fields{display:grid;grid-template-columns:repeat(4,12px);gap:4px;align-content:center;justify-content:end}
+.v-fields i{height:9px;border:1px solid var(--line-2)}
+.cap.on .v-fields i{animation:cell 2.4s infinite;animation-delay:calc(var(--i) * .16s)}
+@keyframes cell{25%,75%{background:var(--ink);border-color:var(--ink)}}
+.v-bars{align-items:flex-end}
+.v-bars i{width:7px;height:var(--h);background:rgba(20,20,20,.3);transform-origin:bottom}
+.v-bars i:last-child{background:var(--grad)}
+.cap.on .v-bars i{animation:rise 1.2s var(--ease) both;animation-delay:calc(var(--i) * .09s)}
+@keyframes rise{from{transform:scaleY(.1)}}
+.v-text{flex-direction:column;align-items:flex-start;justify-content:center;width:64px;margin-left:30px}
+.v-text i{height:3px;width:100%;background:rgba(20,20,20,.28);transform-origin:left}
+.v-text i:first-child{background:var(--grad-x);width:60%}.v-text i:last-child{width:72%}
+.cap.on .v-text i{animation:write 1s var(--ease) both;animation-delay:calc(var(--i) * .2s)}
+.v-approve span{font:9.5px var(--mono);letter-spacing:.05em;border:1px solid var(--line-2);padding:3px 6px}
+.v-approve span:last-child{border-color:var(--ink)}
+.cap.on .v-approve span:last-child{animation:press 2.4s infinite}
+@keyframes press{45%,75%{background:var(--ink);color:var(--paper)}}
+.v-pipe{gap:0}
+.v-pipe i{width:8px;height:8px;border:1px solid var(--ink)}
+.v-pipe i+i{margin-left:18px;position:relative}
+.v-pipe i+i::before{content:"";position:absolute;right:calc(100% + 1px);top:2.5px;width:18px;height:1px;background:var(--line-2)}
+.cap.on .v-pipe i{animation:cell 2.4s infinite;animation-delay:calc(var(--i) * .28s)}
+.v-reply{flex-direction:column;justify-content:center}
+.v-reply i{height:10px;border:1px solid var(--line-2);width:48px;align-self:flex-end;margin-right:24px}
+.v-reply i+i{width:40px;margin-right:0;border-color:var(--ink)}
+.cap.on .v-reply i+i{animation:pop 2s var(--ease) infinite}
+@keyframes pop{0%{opacity:0;transform:translateY(5px)}25%,85%{opacity:1;transform:none}100%{opacity:0}}
+.v-brief{flex-direction:column;align-items:flex-end;justify-content:center;gap:3px}
+.v-brief i{width:52px;height:4px;background:rgba(20,20,20,.2);position:relative}
+.v-brief i::before{content:"";position:absolute;left:-10px;width:4px;height:4px;border-radius:50%;background:var(--ink)}
+.v-brief i:first-child::before{background:#ff5a5f}
+.cap.on .v-brief i{animation:write 1s var(--ease) both;animation-delay:calc(var(--i) * .14s);transform-origin:left}
+
+.loop{position:absolute;left:var(--pad);right:var(--pad);bottom:var(--rule);height:76px;display:flex;align-items:center;padding:0 14px;border-top:1px solid var(--line);background:var(--surface)}
+.loop ol{display:flex;align-items:center;width:100%}
+.loop li{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.loop li:not(:last-child){flex:1}
+.loop li .node{border:1px solid var(--line-2);padding:6px 10px;color:var(--ink-2);transition:color .4s,border-color .4s}
+.loop li.on .node{color:var(--ink);border-color:var(--ink)}
+.loop li .wire{flex:1;position:relative;height:1px;background:var(--line-2);margin-right:14px;min-width:14px;overflow:visible}
+.loop li .wire::before{content:"";position:absolute;right:-5px;top:-2.5px;width:6px;height:6px;border:solid rgba(20,20,20,.4);border-width:1px 1px 0 0;transform:rotate(45deg) scale(.8)}
+.loop li .wire::after{content:"";position:absolute;top:-1px;left:0;width:22%;height:3px;background:var(--grad-x);opacity:0;animation:travel 2.4s linear infinite;animation-delay:calc(var(--i) * .4s)}
+@keyframes travel{0%{left:0;opacity:0}15%,80%{opacity:1}100%{left:78%;opacity:0}}
+.foot{position:absolute;left:0;right:0;bottom:0;height:var(--rule);display:grid;place-items:center;text-align:center;padding:0 16px}
+
+/* ───────── Shorter desktops ───────── */
+@media (min-width:901px) and (max-height:760px){
+  :root{--rule:48px}
+  .p-intake{display:none}
+  .p-research,.p-score{top:calc(clamp(74px,10.5vh,104px) + 60px)}
+  .p-outreach{top:calc(clamp(74px,10.5vh,104px) + 196px)}
+  .p-research .insight small{display:none}
+  .p-outreach .draft{display:none}
+  .p-outreach .status{margin-top:8px}
+  .hero-title .headline{font-size:clamp(42px,min(5.25vw,9.5vh),92px)}
+  .loop{height:58px}
+  .caps{top:14px;bottom:calc(var(--rule) + 70px)}
+  .sys-head{top:76px}
+  .sys-head .reply-tag{margin-top:8px;padding:4px 9px}
+  .cap p{font-size:11.5px;line-height:1.3}
+  .sys-head p.lede{margin-top:10px;font-size:13.5px}
+  .sys-head .kicker{margin-bottom:10px}
+}
+
+/* ───────── Narrow desktop / landscape tablet ───────── */
+@media (min-width:901px) and (max-width:1240px){
+  .viz{display:none}
+  .p-pipe{width:310px}
+  .pipe li{font-size:8.5px;letter-spacing:.02em}
+  .cap{padding-right:8px}
+  .features li{font-size:9px;letter-spacing:.04em}
+  .step{gap:6px;padding:0 9px}
+  .step .l{font-size:9.5px;letter-spacing:.03em}
+  .step .n{display:none}
+  .loop .mono{font-size:9.5px}
+  .loop li .node{padding:5px 7px}
+  .loop li .wire{margin-right:8px}
+}
+
+/* ───────── Mobile & portrait tablet ───────── */
+@media (max-width:900px){
+  :root{--pad:18px;--rule:52px}
+  .grid,.leads,.features,.panel,.connector,.viz,.section-id,.reply-tag{display:none}
+  .brand{top:14px;left:12px;padding:8px 10px;background:var(--paper)}
+  .screen{height:auto;min-height:100vh;min-height:100svh}
+  #intro,#product{height:100vh;height:100svh;min-height:600px}
+
+  .fallback{height:44vh;top:43%}
+  .at-1 .fallback{height:60vh;top:54%;left:50%}
+  .at-2 .fallback{height:66vh;top:52%;left:50%;opacity:.9}
+
+  .prompt-wrap{left:var(--pad);right:var(--pad);top:76px;width:auto;max-width:520px;min-width:0}
+  .prompt p{height:62px;padding:9px 12px;font-size:13.5px;line-height:1.45}
+  .prompt header,.prompt footer{padding:6px 12px}
+  .prompt footer{display:none}
+
+  .hero-title{left:var(--pad);right:var(--pad)}
+  .headline{font-size:clamp(38px,11.4vw,68px);gap:5px}
+  .box{background:var(--surface)}
+  .kicker{display:inline-flex;margin-bottom:10px;padding:5px 9px;background:var(--surface)}
+
+  #intro .hero-title{bottom:calc(var(--rule) + 164px)}
+  .hero-aside{left:var(--pad);right:var(--pad);bottom:calc(var(--rule) + 14px);max-width:430px}
+  .support{padding:10px 12px;font-size:14px;line-height:1.45;background:var(--surface)}
+  .hero-cta{margin-top:10px}
+  .cta{height:48px}
+  .cta-line{background:var(--surface)}
+  .scroll{right:var(--pad);bottom:11px}
+
+  .flowstrip{top:72px;left:0;right:0;-webkit-mask:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent);mask:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent)}
+  .track{display:flex;width:max-content}
+  .step{width:148px;justify-content:center}
+  .frame{width:148px}
+  .stage-note{display:block;position:absolute;top:128px;left:var(--pad);right:var(--pad);max-width:430px;padding:9px 12px;background:var(--surface);border:1px solid var(--line-2);font-size:13px;min-height:58px}
+  #product .hero-title{bottom:28px}
+
+  #system{padding:46svh var(--pad) 0;overflow:visible}
+  .sys-head{position:static;width:auto;padding:18px 14px 20px;background:var(--surface)}
+  .sys-head .headline{font-size:clamp(38px,11.4vw,68px)}
+  .sys-head .box{background:none}
+  .sys-head .kicker{display:flex;padding:0;background:none}
+  .caps{position:static;background:var(--surface);padding:0 6px}
+  .cap,.cap:nth-child(even){flex:none;grid-template-columns:38px 1fr;padding:14px 4px}
+  .cap>.num,.cap:nth-child(even)>.num{padding-left:4px;align-self:start;padding-top:2px}
+  .cap h3{font-size:16px}
+  .cap p{font-size:13px;margin-top:3px;color:var(--ink-body)}
+  .loop{position:static;height:auto;padding:22px 10px;border:0}
+  .loop ol{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 0}
+  .loop li{gap:4px}
+  .loop li .node{padding:5px 6px;font-size:9px}
+  .loop li .wire{margin-right:8px;min-width:8px}
+  .loop li:last-child .node{margin-right:0}
+  .foot{position:static;height:auto;margin:0 calc(var(--pad) * -1);padding:20px 16px calc(20px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--paper);font-size:9.5px}
+}
+@media (max-width:900px) and (max-height:700px){
+  .headline{font-size:clamp(34px,10vw,52px)}
+  .fallback{height:40vh;top:45%}
+}
+
+/* ───────── Reduced motion ───────── */
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  .reveal{opacity:1;transform:none}
+  .loop li .wire::after{display:none}
+}
+</style>
+</head>
+<body class="at-0">
+
+<div class="grid" aria-hidden="true">
+  <i class="v v1"></i><i class="v v2"></i><i class="v v3"></i><i class="v v4"></i><i class="h"></i>
+  <i class="x x1"></i><i class="x x2"></i><i class="x x3"></i><i class="x x4"></i>
+</div>
+
+<div class="stage" id="stage" aria-hidden="true">
+  <!-- Static fallback robot -->
+  <svg class="fallback" viewBox="0 0 300 420">
+    <defs>
+      <linearGradient id="fg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb347"/><stop offset=".5" stop-color="#ff5a5f"/><stop offset="1" stop-color="#ff3d8b"/></linearGradient>
+      <linearGradient id="fs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbfaf7"/><stop offset="1" stop-color="#dcd8d0"/></linearGradient>
+    </defs>
+    <ellipse cx="150" cy="402" rx="128" ry="14" fill="#000" opacity=".12"/>
+    <path d="M42 372h216v22c0 10-48 18-108 18S42 404 42 394z" fill="#1d1c1b"/>
+    <ellipse cx="150" cy="372" rx="108" ry="17" fill="#2a2928"/>
+    <g fill="url(#fs)">
+      <rect x="108" y="300" width="34" height="58" rx="15"/><rect x="158" y="300" width="34" height="58" rx="15"/>
+      <rect x="98" y="346" width="48" height="28" rx="12"/><rect x="154" y="346" width="48" height="28" rx="12"/>
+      <rect x="104" y="192" width="92" height="88" rx="30"/><rect x="116" y="284" width="68" height="28" rx="12"/>
+      <rect x="62" y="206" width="28" height="56" rx="14"/><rect x="210" y="206" width="28" height="56" rx="14"/>
+      <rect x="58" y="270" width="30" height="46" rx="13"/><rect x="212" y="270" width="30" height="46" rx="13"/>
+    </g>
+    <g fill="#1b1b1f">
+      <rect x="132" y="170" width="36" height="28" rx="6"/><rect x="128" y="274" width="44" height="14" rx="6"/>
+      <circle cx="94" cy="214" r="13"/><circle cx="206" cy="214" r="13"/><circle cx="75" cy="266" r="9"/><circle cx="225" cy="266" r="9"/>
+      <circle cx="73" cy="324" r="10"/><circle cx="227" cy="324" r="10"/>
+      <rect x="40" y="82" width="22" height="52" rx="10"/><rect x="238" y="82" width="22" height="52" rx="10"/>
+    </g>
+    <rect x="52" y="30" width="196" height="152" rx="56" fill="url(#fs)"/>
+    <rect x="70" y="48" width="160" height="116" rx="42" fill="#0f0f12" stroke="url(#fg)" stroke-width="5"/>
+    <g class="f-eyes" fill="#fff"><rect x="109" y="88" width="20" height="34" rx="10"/><rect x="171" y="88" width="20" height="34" rx="10"/></g>
+    <text class="f-quote" x="150" y="160" text-anchor="middle" font-family="Georgia,serif" font-size="130" fill="#fff">&#8221;</text>
+    <circle cx="150" cy="232" r="9" fill="url(#fg)"/>
+  </svg>
+</div>
+
+<svg class="leads" id="leads" aria-hidden="true">
+  <g data-panel="research"><path/><circle r="3"/></g>
+  <g data-panel="score"><path/><circle r="3"/></g>
+  <g data-panel="outreach"><path/><circle r="3"/></g>
+</svg>
+
+<a class="brand" href="#intro" aria-label="LeadSpark — back to top">
+  <span class="mark" aria-hidden="true">
+    <span class="shape"></span>
+    <svg viewBox="0 0 32 32"><circle class="eye" cx="12.2" cy="16" r="2.1"/><circle class="eye" cx="19.8" cy="16" r="2.1"/></svg>
+  </span>
+  <b>LeadSpark</b>
+</a>
+
+<main>
+  <!-- ═════════ 01 · INTRO ═════════ -->
+  <section class="screen" id="intro" aria-labelledby="h-intro">
+    <div class="prompt-wrap reveal" style="--d:.1s">
+      <div class="brackets">
+        <i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i>
+        <div class="prompt">
+          <header class="mono"><span class="live">Sales assistant</span><span class="dim" id="prompt-count">01 / 05</span></header>
+          <p aria-hidden="true"><span id="typed"></span><span class="caret"></span></p>
+          <footer class="mono dim" aria-hidden="true"><span>Ask LeadSpark</span><span class="send">↵</span></footer>
+        </div>
+      </div>
+      <ul class="sr">
+        <li>Find companies that are likely to need our AI automation services.</li>
+        <li>Research this prospect and identify their biggest business challenges.</li>
+        <li>Score this lead based on our ideal customer profile.</li>
+        <li>Write a personalized cold email using the prospect's business context.</li>
+        <li>Which leads should my team prioritize today?</li>
+      </ul>
+      <span class="connector" aria-hidden="true"></span>
+    </div>
+
+    <div class="features reveal" style="--d:.2s">
+      <ul class="mono">
+        <li>Lead discovery</li>
+        <li>AI prospect research</li>
+        <li>Lead enrichment &amp; scoring</li>
+        <li>Personalized outreach</li>
+        <li>Sales pipeline</li>
+        <li>Automated follow-ups</li>
+      </ul>
+      <p class="mono note">One workspace · Six stages</p>
+    </div>
+
+    <div class="hero-title">
+      <p class="mono kicker reveal" style="--d:.2s">Your sales workflow. Reimagined.</p>
+      <h1 class="headline" id="h-intro">
+        <span class="reveal" style="--d:.3s"><span class="box g1">Find Leads</span></span>
+        <span class="reveal" style="--d:.4s"><span class="box g2">Close More</span></span>
+      </h1>
+    </div>
+
+    <div class="hero-aside reveal" style="--d:.4s">
+      <p class="support">From finding the right prospects to starting meaningful conversations. All in one intelligent sales workspace.</p>
+      <div class="hero-cta">
+        <a class="cta cta-primary" href="/signup">Sign Up
+          <svg width="14" height="10" viewBox="0 0 14 10" fill="none" stroke="currentColor" aria-hidden="true"><path d="M0 5h12M8 1l4 4-4 4"/></svg>
+        </a>
+        <a class="cta cta-line" href="/login">Login</a>
+      </div>
+    </div>
+
+    <span class="mono dim section-id">01 — Intro</span>
+    <a class="scroll mono reveal" style="--d:.4s" href="#product">
+      <span>Scroll</span>
+      <span class="arrow brackets" aria-hidden="true"><i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i>
+        <svg width="10" height="12" viewBox="0 0 10 12" fill="none" stroke="currentColor"><path d="M5 0v11M1 7l4 4 4-4"/></svg>
+      </span>
+    </a>
+  </section>
+
+  <!-- ═════════ 02 · PRODUCT ═════════ -->
+  <section class="screen" id="product" aria-labelledby="h-product">
+    <div class="flowstrip reveal" role="group" aria-label="LeadSpark sales workflow, seven stages">
+      <ol class="track" id="track">
+        <li class="step mono"><span class="n">01</span><span class="l">Find Leads</span></li>
+        <li class="step mono"><span class="n">02</span><span class="l">Research</span></li>
+        <li class="step mono"><span class="n">03</span><span class="l">Enrich</span></li>
+        <li class="step mono"><span class="n">04</span><span class="l">Score</span></li>
+        <li class="step mono"><span class="n">05</span><span class="l">Outreach</span></li>
+        <li class="step mono"><span class="n">06</span><span class="l">Follow Up</span></li>
+        <li class="step mono"><span class="n">07</span><span class="l">Close</span></li>
+        <li class="frame" id="frame" aria-hidden="true"><span></span></li>
+      </ol>
+    </div>
+    <p class="stage-note" id="stage-note"></p>
+
+    <div class="panel p-intake reveal" data-name="intake" style="--d:.1s">
+      <div class="card">
+        <header class="mono"><span class="live">Lead intake</span><span class="dim">Sample data</span></header>
+        <div class="body incoming"><span>Acme Technologies</span><span class="mono tag" id="intake-tag">New</span></div>
+      </div>
+    </div>
+
+    <div class="panel p-research reveal" data-name="research" style="--d:.2s">
+      <div class="card">
+        <header class="mono"><span>Lead research</span><span class="dim" id="research-state">Researching</span></header>
+        <div class="body">
+          <dl>
+            <div><dt>Company</dt><dd>Acme Technologies</dd></div>
+            <div><dt>Industry</dt><dd>SaaS</dd></div>
+            <div><dt>Size</dt><dd>50–200 employees</dd></div>
+          </dl>
+          <p class="insight"><small class="mono dim">AI insight</small>Potential need for workflow automation</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel p-score reveal" data-name="score" style="--d:.3s">
+      <div class="card">
+        <header class="mono"><span>Lead score</span><span class="dim">ICP fit</span></header>
+        <div class="body">
+          <p class="score"><strong id="score">92</strong><span class="mono dim">/ 100</span></p>
+          <div class="meter" id="meter" aria-hidden="true"></div>
+          <span class="mono intent">High intent</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel p-outreach reveal" data-name="outreach" style="--d:.35s">
+      <div class="card">
+        <header class="mono"><span>Outreach</span><span class="dim">Draft</span></header>
+        <div class="body">
+          <p class="subject"><span class="dim">Subject:</span> Improving Acme's operational workflow</p>
+          <div class="draft" aria-hidden="true"><i></i><i></i><i></i></div>
+          <p class="status mono"><span class="dim">Status</span><span class="intent">Awaiting approval</span></p>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel p-pipe reveal" data-name="pipe" style="--d:.4s">
+      <div class="card">
+        <header class="mono"><span>Pipeline</span><span class="dim">Acme Technologies</span></header>
+        <div class="body">
+          <ol class="pipe mono" id="pipe">
+            <span class="prog" aria-hidden="true"></span>
+            <li>New</li><li>Researched</li><li>Contacted</li><li>Replied</li>
+          </ol>
+        </div>
+      </div>
+    </div>
+
+    <div class="hero-title">
+      <p class="mono kicker reveal" style="--d:.2s">Intelligent client acquisition</p>
+      <h2 class="headline" id="h-product">
+        <span class="reveal" style="--d:.3s"><span class="box quiet">Your Sales</span></span>
+        <span class="reveal" style="--d:.4s"><span class="box accent">Growth Engine</span></span>
+      </h2>
+    </div>
+  </section>
+
+  <!-- ═════════ 03 · SYSTEM ═════════ -->
+  <section class="screen" id="system" aria-labelledby="h-system">
+    <div class="sys-head">
+      <p class="mono kicker reveal">The sales intelligence system</p>
+      <h2 class="headline" id="h-system">
+        <span class="reveal" style="--d:.1s"><span class="box quiet">Every Stage</span></span>
+        <span class="reveal" style="--d:.2s"><span class="box accent">Connected.</span></span>
+      </h2>
+      <p class="lede reveal" style="--d:.3s">From prospect discovery to personalized outreach and follow-ups, LeadSpark turns fragmented sales tasks into one intelligent, organized workflow.</p>
+      <p class="reply-tag mono reveal" style="--d:.4s"><span class="live">Assistant response</span><span class="dim" id="reply-now">AI Lead Research</span></p>
+    </div>
+
+    <ol class="caps reveal" id="caps" style="--d:.2s">
+      <li class="cap" tabindex="0" data-flow="1">
+        <span class="mono num">01</span>
+        <div><h3>AI Lead Research</h3><p>Research companies, understand their products, identify relevant business context, and discover potential sales opportunities.</p></div>
+        <span class="viz v-scan" aria-hidden="true"><i></i><i></i><i></i></span>
+      </li>
+      <li class="cap" tabindex="0" data-flow="1">
+        <span class="mono num">02</span>
+        <div><h3>Lead Enrichment</h3><p>Organize prospect information and enrich profiles with relevant details needed for effective outreach.</p></div>
+        <span class="viz v-fields" aria-hidden="true"><i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i><i style="--i:3"></i><i style="--i:4"></i><i style="--i:5"></i><i style="--i:6"></i><i style="--i:7"></i></span>
+      </li>
+      <li class="cap" tabindex="0" data-flow="2">
+        <span class="mono num">03</span>
+        <div><h3>Intelligent Lead Scoring</h3><p>Prioritize prospects based on fit, available information, and relevance to your ideal customer profile.</p></div>
+        <span class="viz v-bars" aria-hidden="true"><i style="--i:0;--h:9px"></i><i style="--i:1;--h:14px"></i><i style="--i:2;--h:11px"></i><i style="--i:3;--h:19px"></i><i style="--i:4;--h:16px"></i><i style="--i:5;--h:26px"></i></span>
+      </li>
+      <li class="cap" tabindex="0" data-flow="3">
+        <span class="mono num">04</span>
+        <div><h3>Personalized Outreach</h3><p>Generate personalized sales emails using researched context rather than generic templates.</p></div>
+        <span class="viz v-text" aria-hidden="true"><i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i><i style="--i:3"></i></span>
+      </li>
+      <li class="cap" tabindex="0" data-flow="3">
+        <span class="mono num">05</span>
+        <div><h3>Human Approval</h3><p>Review, edit, and approve outreach before it is sent. Keep the user in control of outbound communication.</p></div>
+        <span class="viz v-approve" aria-hidden="true"><span>EDIT</span><span>APPROVE</span></span>
+      </li>
+      <li class="cap" tabindex="0" data-flow="all">
+        <span class="mono num">06</span>
+        <div><h3>Pipeline Management</h3><p>Track leads from discovery to research, outreach, replies, and follow-up.</p></div>
+        <span class="viz v-pipe" aria-hidden="true"><i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i><i style="--i:3"></i></span>
+      </li>
+      <li class="cap" tabindex="0" data-flow="4">
+        <span class="mono num">07</span>
+        <div><h3>Reply Management</h3><p>Organize incoming replies, understand their context, and identify the next appropriate action.</p></div>
+        <span class="viz v-reply" aria-hidden="true"><i></i><i></i></span>
+      </li>
+      <li class="cap" tabindex="0" data-flow="5">
+        <span class="mono num">08</span>
+        <div><h3>Daily Sales Brief</h3><p>Generate an overview of important prospects, pending approvals, replies, follow-ups, and priority actions.</p></div>
+        <span class="viz v-brief" aria-hidden="true"><i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i><i style="--i:3"></i></span>
+      </li>
+    </ol>
+
+    <div class="loop reveal" style="--d:.35s">
+      <ol class="mono" id="loop" aria-label="Connected workflow">
+        <li><span class="node">Discover</span><span class="wire" style="--i:0" aria-label="then"></span></li>
+        <li><span class="node">Research</span><span class="wire" style="--i:1"></span></li>
+        <li><span class="node">Score</span><span class="wire" style="--i:2"></span></li>
+        <li><span class="node">Outreach</span><span class="wire" style="--i:3"></span></li>
+        <li><span class="node">Reply</span><span class="wire" style="--i:4"></span></li>
+        <li><span class="node">Follow-up</span></li>
+      </ol>
+    </div>
+
+    <footer class="foot mono dim">LeadSpark · AI Sales Intelligence · 2026</footer>
+  </section>
+</main>
+
+<!-- ═════════ Interface behaviour (independent of Three.js) ═════════ -->
+<script>
+(() => {
+  const $ = (s, el = document) => el.querySelector(s);
+  const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const mobile = matchMedia('(max-width: 900px)');
+
+  /* Reveal once */
+  const revealer = new IntersectionObserver(entries => {
+    for (const e of entries) if (e.isIntersecting) { e.target.classList.add('in'); revealer.unobserve(e.target); }
+  }, { threshold: .08 });
+  $$('.reveal').forEach(el => revealer.observe(el));
+
+  /* Prompt typing */
+  const prompts = [
+    "Find companies that are likely to need our AI automation services.",
+    "Research this prospect and identify their biggest business challenges.",
+    "Score this lead based on our ideal customer profile.",
+    "Write a personalized cold email using the prospect's business context.",
+    "Which leads should my team prioritize today?"
+  ];
+  const typed = $('#typed'), count = $('#prompt-count');
+  let pi = 0, ci = 0;
+  function type() {
+    const text = prompts[pi];
+    typed.textContent = text.slice(0, ++ci);
+    ci < text.length ? setTimeout(type, 38) : setTimeout(erase, 2600);
+  }
+  function erase() {
+    ci = Math.max(0, ci - 2);
+    typed.textContent = prompts[pi].slice(0, ci);
+    if (ci > 0) return setTimeout(erase, 14);
+    pi = (pi + 1) % prompts.length;
+    count.textContent = `0${pi + 1} / 0${prompts.length}`;
+    setTimeout(type, 250);
+  }
+  reduced ? (typed.textContent = prompts[0]) : setTimeout(type, 600);
+
+  /* Runs fn on an interval only while the section is on screen */
+  function whileVisible(section, fn, ms) {
+    let timer = null, visible = false;
+    const sync = () => {
+      const run = visible && !document.hidden && !reduced;
+      if (run && !timer) timer = setInterval(fn, ms);
+      if (!run && timer) { clearInterval(timer); timer = null; }
+    };
+    new IntersectionObserver(([e]) => { visible = e.intersectionRatio >= .35; sync(); }, { threshold: [0, .35] }).observe(section);
+    document.addEventListener('visibilitychange', sync);
+  }
+
+  /* 02: workflow strip drives the product panels */
+  const steps = $$('.step'), frame = $('#frame'), track = $('#track'), note = $('#stage-note');
+  const panels = $$('.panel'), leadGroups = $$('#leads g'), pipeItems = $$('#pipe li'), prog = $('#pipe .prog');
+  const meter = $('#meter'), scoreEl = $('#score');
+  meter.innerHTML = '<i></i>'.repeat(25);
+  const bars = $$('i', meter);
+  const stages = [
+    { focus: 'intake',   pipe: 0, tag: 'New',        note: 'New prospects enter the workspace, ready to be researched.' },
+    { focus: 'research', pipe: 0, tag: 'In research', note: 'AI researches the company and surfaces relevant business context.' },
+    { focus: 'research', pipe: 1, tag: 'Enriching',   note: 'The profile is enriched with details that matter for outreach.' },
+    { focus: 'score',    pipe: 1, tag: 'Scored',      note: 'Each lead is scored against your ideal customer profile.' },
+    { focus: 'outreach', pipe: 1, tag: 'Drafted',     note: 'A personalized email is drafted, then waits for your approval.' },
+    { focus: 'pipe',     pipe: 2, tag: 'Contacted',   note: 'Approved outreach moves forward and follow-ups stay organized.' },
+    { focus: 'pipe',     pipe: 3, tag: 'Replied',     note: 'Replies surface the next action to move the conversation toward a close.' }
+  ];
+  let step = 0, counter = 0;
+
+  function paintScore(v) {
+    scoreEl.textContent = v;
+    bars.forEach((b, i) => b.classList.toggle('f', i < Math.round(v / 4)));
+  }
+  function countScore() {
+    cancelAnimationFrame(counter);
+    if (reduced) return paintScore(92);
+    const t0 = performance.now();
+    const tick = t => {
+      const k = Math.min(1, (t - t0) / 1100);
+      paintScore(Math.round(92 * (1 - Math.pow(1 - k, 3))));
+      if (k < 1) counter = requestAnimationFrame(tick);
+    };
+    counter = requestAnimationFrame(tick);
+  }
+  function placeStrip() {
+    frame.style.transform = `translateX(${step * 100}%)`;
+    const w = steps[0].offsetWidth;
+    track.style.transform = mobile.matches ? `translateX(${innerWidth / 2 - w * (step + .5)}px)` : '';
+  }
+  function setStep(i) {
+    step = i;
+    const s = stages[i];
+    steps.forEach((el, n) => {
+      el.classList.toggle('on', n === i);
+      el.classList.toggle('done', n < i);
+      n === i ? el.setAttribute('aria-current', 'step') : el.removeAttribute('aria-current');
+    });
+    panels.forEach(p => p.classList.toggle('on', p.dataset.name === s.focus));
+    leadGroups.forEach(g => g.classList.toggle('on', g.dataset.panel === s.focus));
+    pipeItems.forEach((li, n) => li.classList.toggle('on', n <= s.pipe));
+    prog.style.transform = `scaleX(${s.pipe / 3})`;
+    $('#intake-tag').textContent = s.tag;
+    $('#research-state').textContent = i < 1 ? 'Queued' : i === 1 ? 'Researching' : i === 2 ? 'Enriching' : 'Complete';
+    note.textContent = s.note;
+    if (s.focus === 'score') countScore();
+    placeStrip();
+    if (!reduced) { frame.classList.remove('run'); void frame.offsetWidth; frame.classList.add('run'); }
+  }
+  paintScore(92);
+  setStep(reduced ? 4 : 0);
+  whileVisible($('#product'), () => setStep((step + 1) % stages.length), 3200);
+  addEventListener('resize', placeStrip);
+  document.fonts?.ready.then(placeStrip);
+
+  /* 03: capability rows and workflow loop stay in sync */
+  const caps = $$('.cap'), nodes = $$('#loop li'), replyNow = $('#reply-now');
+  let cap = 0, held = false;
+  function setCap(i) {
+    cap = i;
+    caps.forEach((c, n) => c.classList.toggle('on', n === i));
+    const f = caps[i].dataset.flow;
+    nodes.forEach((li, n) => li.classList.toggle('on', f === 'all' || +f === n || (i === 0 && n === 0)));
+    replyNow.textContent = $('h3', caps[i]).textContent;
+  }
+  caps.forEach((c, i) => {
+    c.addEventListener('pointerenter', () => { held = true; setCap(i); });
+    c.addEventListener('pointerleave', () => { held = false; });
+    c.addEventListener('focus', () => { held = true; setCap(i); });
+    c.addEventListener('blur', () => { held = false; });
+  });
+  setCap(0);
+  whileVisible($('#system'), () => { if (!held) setCap((cap + 1) % caps.length); }, 2800);
+
+  /* Section state (also positions the fallback robot) */
+  const sections = $$('.screen'), stageEl = $('#stage');
+  const onScroll = () => {
+    /* on phones the robot recedes as the capability list scrolls over it */
+    const past = (scrollY - sections[2].offsetTop) / (innerHeight * .5);
+    stageEl.style.opacity = mobile.matches ? 1 - Math.min(1, Math.max(0, past)) * .86 : '';
+    const mid = scrollY + innerHeight * .5;
+    let at = 0;
+    sections.forEach((s, i) => { if (mid >= s.offsetTop) at = i; });
+    for (let i = 0; i < 3; i++) document.body.classList.toggle('at-' + i, i === at);
+  };
+  addEventListener('scroll', onScroll, { passive: true });
+  addEventListener('resize', onScroll);
+  onScroll();
+
+  /* Smooth in-page links without leaving a hash behind */
+  $$('a[href^="#"]').forEach(a => a.addEventListener('click', e => {
+    e.preventDefault();
+    $(a.getAttribute('href')).scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' });
+  }));
+
+  /* Fallback if the Three.js module never starts (offline, blocked CDN) */
+  setTimeout(() => {
+    if (!document.body.classList.contains('webgl-ok')) document.body.classList.add('no-webgl');
+  }, 9000);
+})();
+</script>
+
+<!-- ═════════ Three.js robot ═════════ -->
+<script type="module">
+const stage = document.getElementById('stage');
+const fail = () => { document.body.classList.remove('webgl-ok'); document.body.classList.add('no-webgl'); };
+
+function hasWebGL() {
+  try { return !!document.createElement('canvas').getContext('webgl2'); }
+  catch { return false; }
+}
+
+async function start() {
+  if (!hasWebGL()) return fail();
+  const THREE = await import('three');
+  const { RoundedBoxGeometry } = await import('three/addons/geometries/RoundedBoxGeometry.js');
+  const { RoomEnvironment } = await import('three/addons/environments/RoomEnvironment.js');
+
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ── Renderer ── */
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.02;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  stage.appendChild(renderer.domElement);
+  renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); fail(); });
+
+  /* The model lives in /js/robot.js so the auth pages share the exact same robot */
+  const { createRobot } = await import('/js/robot.js');
+  const { scene, camera, FOV, upper, head, drawFace, pose, blink } =
+    createRobot(THREE, { RoundedBoxGeometry, RoomEnvironment }, renderer);
+
+  /* ── Camera states ──
+     h    : world height visible in the viewport (smaller = closer)
+     y    : world height the camera looks at
+     fx,fy: where that point sits on screen, 0–1
+     az   : camera orbit angle                                                */
+  const desktop = [
+    { h: 5.15, y: 1.5,  fx: .5,   fy: .5,  az: 0,    el: .5,  yaw: 0,   tilt: .11,  nod: -.02 },
+    { h: 3.65, y: 2.2,  fx: .552, fy: .515, az: -.1, el: .15, yaw: .05, tilt: .03,  nod: .02 },
+    { h: 3.85, y: 2.84, fx: .245, fy: .715, az: .06, el: .04, yaw: .22, tilt: -.05, nod: .01 }
+  ];
+  const compact = [
+    { h: 9.2,  y: 1.45, fx: .5, fy: .43,  az: 0,    el: .6,  yaw: 0,   tilt: .11,  nod: -.02 },
+    { h: 6.0,  y: 1.95, fx: .5, fy: .49,  az: -.1,  el: .25, yaw: .05, tilt: .03,  nod: .02 },
+    { h: 4.9,  y: 2.75, fx: .5, fy: .25,  az: .05,  el: .05, yaw: .05, tilt: -.05, nod: .01 }
+  ];
+  let W = 1, H = 1, states = desktop, aspectScale = 1, widthLimit = 0;
+
+  function resize() {
+    W = stage.clientWidth || innerWidth;
+    H = stage.clientHeight || innerHeight;
+    renderer.setSize(W, H, false);
+    const small = W <= 900, aspect = W / H;
+    states = small ? compact : desktop;
+    /* pull back on squarer desktop windows so text columns stay clear */
+    aspectScale = small ? 1 : Math.max(1, Math.pow(1.65 / aspect, .6));
+    /* keep the pedestal inside narrow phones */
+    widthLimit = small ? 3.15 / aspect : 0;
+    camera.aspect = aspect;
+    dirty = true;
+  }
+
+  /* ── Scroll → 0…2 ── */
+  const sections = [...document.querySelectorAll('.screen')];
+  let tops = [0, 1, 2], target = 0, progress = 0, dirty = true;
+  function measure() { tops = sections.map(s => s.offsetTop); readScroll(); }
+  function readScroll() {
+    const y = scrollY;
+    if (y >= tops[1]) target = 1 + Math.min(1, (y - tops[1]) / Math.max(1, tops[2] - tops[1]));
+    else target = Math.max(0, y / Math.max(1, tops[1]));
+    dirty = true;
+  }
+  addEventListener('scroll', readScroll, { passive: true });
+  addEventListener('resize', () => { resize(); measure(); });
+  new ResizeObserver(() => { resize(); measure(); }).observe(document.body);
+
+  /* ── Pointer ── */
+  const aim = { x: 0, y: 0 }, ptr = { x: 0, y: 0 };
+  if (!reduced) {
+    addEventListener('pointermove', e => {
+      if (e.pointerType === 'touch') return;
+      aim.x = e.clientX / innerWidth * 2 - 1;
+      aim.y = e.clientY / innerHeight * 2 - 1;
+    }, { passive: true });
+    document.documentElement.addEventListener('pointerleave', () => { aim.x = aim.y = 0; });
+  }
+
+  const lerp = THREE.MathUtils.lerp;
+  const clamp = THREE.MathUtils.clamp;
+  const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  const mix = {};
+  function sample(p) {
+    const i = Math.min(1, Math.floor(p)), t = ease(clamp(p - i, 0, 1));
+    for (const k in states[i]) mix[k] = lerp(states[i][k], states[i + 1][k], t);
+    return mix;
+  }
+
+  /* ── Leader lines: panels → points on the robot ── */
+  const leads = document.getElementById('leads');
+  const links = [
+    { name: 'research', obj: head,  at: new THREE.Vector3(-.95, -.1, .1), side: 1 },
+    { name: 'score',    obj: head,  at: new THREE.Vector3(.92, .28, .2),  side: -1 },
+    { name: 'outreach', obj: upper, at: new THREE.Vector3(.5, 1.72, .38), side: -1 }
+  ].map(l => ({
+    ...l,
+    panel: document.querySelector(`.p-${l.name} .card`),
+    g: leads.querySelector(`[data-panel="${l.name}"]`)
+  }));
+  const v = new THREE.Vector3();
+  function drawLeads() {
+    const o = W > 900 ? clamp(1 - Math.abs(progress - 1) * 5, 0, 1) * clamp(1 - Math.abs(target - 1) * 5, 0, 1) : 0;
+    leads.style.opacity = o;
+    if (!o) return;
+    for (const l of links) {
+      const r = l.panel.getBoundingClientRect();
+      const x1 = l.side > 0 ? r.right : r.left, y1 = r.top + Math.min(44, r.height / 2);
+      v.copy(l.at);
+      l.obj.localToWorld(v).project(camera);
+      const x2 = (v.x + 1) / 2 * W, y2 = (1 - v.y) / 2 * H;
+      const elbow = x1 + (x2 - x1) * .45;
+      l.g.firstElementChild.setAttribute('d', `M${x1} ${y1}H${elbow}L${x2} ${y2}`);
+      l.g.lastElementChild.setAttribute('cx', x2);
+      l.g.lastElementChild.setAttribute('cy', y2);
+    }
+  }
+
+  /* ── Loop ── */
+  const clock = new THREE.Clock();
+  let time = 0;
+
+  function frame() {
+    const dt = Math.min(clock.getDelta(), .05);
+    if (!reduced) time += dt;
+    if (reduced) {
+      if (!dirty) return;
+      progress = Math.round(target);
+    } else {
+      progress += (target - progress) * (1 - Math.exp(-dt * 5.5));
+      ptr.x += (aim.x - ptr.x) * (1 - Math.exp(-dt * 4));
+      ptr.y += (aim.y - ptr.y) * (1 - Math.exp(-dt * 4));
+    }
+    dirty = false;
+
+    const s = sample(progress);
+
+    pose(time, s, ptr);
+
+    const open = reduced ? 1 : blink(time);
+    const quote = clamp((progress - 1.4) / .5, 0, 1);
+    drawFace(open, quote, ptr.x * 12, ptr.y * 8);
+
+    /* camera */
+    const visible = Math.max(s.h * aspectScale, widthLimit * (1 - clamp(progress, 0, 1) * .25));
+    const dist = visible / (2 * Math.tan(THREE.MathUtils.degToRad(FOV / 2)));
+    camera.position.set(
+      Math.sin(s.az) * dist + ptr.x * .22,
+      s.y + s.el - ptr.y * .12,
+      Math.cos(s.az) * dist
+    );
+    camera.lookAt(0, s.y, 0);
+    camera.setViewOffset(W, H, (.5 - s.fx) * W, (.5 - s.fy) * H, W, H);
+
+    renderer.render(scene, camera);
+    drawLeads();
+  }
+
+  resize();
+  measure();
+  progress = target;
+  frame();
+  renderer.setAnimationLoop(frame);
+  document.body.classList.remove('no-webgl');
+  document.body.classList.add('webgl-ok');
+}
+
+start().catch(err => { console.warn('3D scene unavailable, showing static robot.', err); fail(); });
+</script>
+</body>
+</html>

@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Log in — LeadSpark</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#efece6">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Schibsted+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/brand.css">
+<link rel="stylesheet" href="/css/auth.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div class="auth">
+  <aside class="panel" aria-label="About LeadSpark">
+    <div class="panel-grid" aria-hidden="true"></div>
+
+    <div class="panel-top">
+      <a class="brand" href="/" aria-label="LeadSpark — home">
+        <span class="mark" aria-hidden="true">
+          <span class="shape"></span>
+          <svg viewBox="0 0 32 32"><circle class="eye" cx="12.2" cy="16" r="2.1"/><circle class="eye" cx="19.8" cy="16" r="2.1"/></svg>
+        </span>
+        <b>LeadSpark</b>
+      </a>
+      <span class="mono panel-tag" aria-hidden="true">AI sales assistant</span>
+    </div>
+
+    <div class="bot-area" aria-hidden="true">
+      <div class="glow"></div>
+      <div class="bot" id="bot"><img src="/assets/robot-fallback.svg" alt=""></div>
+      <p class="mono chip chip-a">Lead research</p>
+      <p class="mono chip chip-b">Outreach review</p>
+    </div>
+
+    <div class="pitch">
+      <p class="statement">Turn prospects into opportunities.</p>
+      <p class="pitch-text">Your AI-powered sales workspace for discovering leads, researching prospects, and building meaningful customer relationships.</p>
+      <ol class="workflow mono" aria-label="Workflow">
+        <li>Discover</li><li>Research</li><li>Outreach</li><li>Convert</li>
+      </ol>
+    </div>
+  </aside>
+
+  <main class="content">
+    <div class="content-inner" id="view"></div>
+    <noscript><p class="noscript">Enable JavaScript to use LeadSpark sign-in. <a href="/">Back to the homepage</a></p></noscript>
+  </main>
+</div>
+<script type="module" src="/js/auth/app.js"></script>
+</body>
+</html>

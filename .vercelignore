@@ -1,0 +1,9 @@
+server.js
+env.local
+.env
+.env.*
+*.local
+tests
+README.md
+.claude
+docs

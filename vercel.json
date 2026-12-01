@@ -1,0 +1,13 @@
+{
+  "trailingSlash": false,
+  "rewrites": [
+    { "source": "/onboarding", "destination": "/app.html" },
+    { "source": "/app", "destination": "/app.html" },
+    { "source": "/app/:path*", "destination": "/app.html" },
+    { "source": "/login", "destination": "/auth.html" },
+    { "source": "/signup", "destination": "/auth.html" },
+    { "source": "/forgot-password", "destination": "/auth.html" },
+    { "source": "/terms", "destination": "/auth.html" },
+    { "source": "/privacy", "destination": "/auth.html" }
+  ]
+}
